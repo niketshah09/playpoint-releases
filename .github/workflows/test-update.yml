@@ -26,7 +26,8 @@ jobs:
           $before = @()
           foreach ($run in 'first install', 'update while open') {
             Write-Host "== $run"
-            irm https://raw.githubusercontent.com/${{ github.repository }}/main/update.ps1 | iex
+            irm https://raw.githubusercontent.com/${{ github.repository }}/main/update-staging.ps1 | iex
+            $PlayPointChannel = $null
             Wait-App
             $now = @(Get-Process PlayPoint)
             $kept = @($now | Where-Object { $before -contains $_.Id })
@@ -35,3 +36,7 @@ jobs:
             $before = @($now.Id)
             Start-Sleep 10
           }
+          Write-Host '== the live command must refuse a staging computer'
+          $refused = $false
+          try { irm https://raw.githubusercontent.com/${{ github.repository }}/main/update.ps1 | iex } catch { $refused = $true; Write-Host "refused: $_" }
+          if (-not $refused) { throw 'The live command did not refuse' }

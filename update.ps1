@@ -1,10 +1,14 @@
-# Updates PlayPoint on this Windows computer to the latest version. In PowerShell:
-#   irm https://raw.githubusercontent.com/niketshah09/playpoint-releases/main/update.ps1 | iex
+# Installs or updates PlayPoint on this Windows computer. In PowerShell:
+#   live:    irm https://raw.githubusercontent.com/niketshah09/playpoint-releases/main/update.ps1 | iex
+#   staging: irm https://raw.githubusercontent.com/niketshah09/playpoint-releases/main/update-staging.ps1 | iex
+# Live versions are normal releases here; staging versions are pre-releases.
 # Bills, settings and the terminal's registration stay as they are.
 & {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue' # the progress bar makes downloads many times slower
   $repo = 'niketshah09/playpoint-releases'
+  $staging = $PlayPointChannel -eq 'staging'
+  $stagingHost = 'server-staging-f83d.up.railway.app'
 
   function Get-PlayPoint {
     $places = @()
@@ -16,8 +20,20 @@
     $places | Where-Object { $_ -like '*PlayPoint.exe' -and (Test-Path $_) } | Select-Object -First 1
   }
 
-  Write-Host 'Looking for the latest version...'
-  $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'updater' }
+  # A counter keeps its bills when updated, so never switch it between live and staging.
+  $installed = Get-PlayPoint
+  if ($installed) {
+    $config = Join-Path (Split-Path $installed) 'resources\.env'
+    $isStaging = (Test-Path $config) -and ((Get-Content $config -Raw) -like "*$stagingHost*")
+    if ($isStaging -ne $staging) {
+      throw "This computer has the $(if ($isStaging) { 'staging' } else { 'live' }) PlayPoint. Use the $(if ($isStaging) { 'staging' } else { 'live' }) command. Nothing was changed."
+    }
+  }
+
+  Write-Host "Looking for the latest $(if ($staging) { 'staging' } else { 'live' }) version..."
+  $all = Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=50" -Headers @{ 'User-Agent' = 'updater' }
+  $release = $all | Where-Object { $_.prerelease -eq $staging -and -not $_.draft } | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1
+  if (-not $release) { throw "No $(if ($staging) { 'staging' } else { 'live' }) version has been published yet. Nothing was changed." }
   $asset = $release.assets | Where-Object { $_.name -like 'PlayPoint-Setup-*.exe' } | Select-Object -First 1
   $sums = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
   if (-not $asset -or -not $sums) { throw 'The latest release has no Windows installer.' }

@@ -1,11 +1,11 @@
 # PlayPoint for Windows
 
-Installers only. Test versions, not for live billing.
+Installers only. No live version has been published yet; staging versions are for testing, not for real bills.
 
-**Install or update:** close any open bill, open PowerShell, and run:
+Close any open bill, open PowerShell, and run:
 
 ```powershell
-irm https://raw.githubusercontent.com/niketshah09/playpoint-releases/main/update.ps1 | iex
+irm https://raw.githubusercontent.com/niketshah09/playpoint-releases/main/update-staging.ps1 | iex
 ```
 
-Or download `PlayPoint-Setup-….exe` from [the latest release](https://github.com/niketshah09/playpoint-releases/releases/latest) and run it.
+It installs PlayPoint, or updates it if it is already there. Bills and the terminal's registration stay.
