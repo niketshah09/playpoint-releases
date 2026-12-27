@@ -23,8 +23,15 @@ jobs:
             }
             throw 'PlayPoint did not start'
           }
+          $before = @()
           foreach ($run in 'first install', 'update while open') {
             Write-Host "== $run"
             irm https://raw.githubusercontent.com/${{ github.repository }}/main/update.ps1 | iex
             Wait-App
+            $now = @(Get-Process PlayPoint)
+            $kept = @($now | Where-Object { $before -contains $_.Id })
+            Write-Host "processes: $($now.Count), left from before the update: $($kept.Count), started $(($now | Sort-Object StartTime | Select-Object -First 1).StartTime.ToString('HH:mm:ss')), now $(Get-Date -Format 'HH:mm:ss')"
+            if ($kept.Count) { throw 'The old PlayPoint is still running' }
+            $before = @($now.Id)
+            Start-Sleep 10
           }
