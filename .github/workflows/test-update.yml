@@ -29,11 +29,12 @@ jobs:
             irm https://raw.githubusercontent.com/${{ github.repository }}/main/update-staging.ps1 | iex
             $PlayPointChannel = $null
             Wait-App
-            $now = @(Get-Process PlayPoint)
-            $kept = @($now | Where-Object { $before -contains $_.Id })
-            Write-Host "processes: $($now.Count), left from before the update: $($kept.Count), started $(($now | Sort-Object StartTime | Select-Object -First 1).StartTime.ToString('HH:mm:ss')), now $(Get-Date -Format 'HH:mm:ss')"
+            Start-Sleep 5
+            $now = @(Get-Process PlayPoint | ForEach-Object { $_.Id })
+            $kept = @($now | Where-Object { $before -contains $_ })
+            Write-Host "processes: $($now.Count), left from before the update: $($kept.Count)"
             if ($kept.Count) { throw 'The old PlayPoint is still running' }
-            $before = @($now.Id)
+            $before = $now
             Start-Sleep 10
           }
           Write-Host '== the live command must refuse a staging computer'
