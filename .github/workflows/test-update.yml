@@ -1,0 +1,30 @@
+# Runs the update command exactly as on a counter: a first install, then an
+# update while PlayPoint is open.
+name: Test the update command
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install, then update while open
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Wait-App {
+            for ($i = 0; $i -lt 90; $i++) {
+              try { if ((Invoke-WebRequest http://127.0.0.1:3420 -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) { Write-Host "PlayPoint answers after $i s"; return } } catch { }
+              Start-Sleep 1
+            }
+            throw 'PlayPoint did not start'
+          }
+          foreach ($run in 'first install', 'update while open') {
+            Write-Host "== $run"
+            irm https://raw.githubusercontent.com/${{ github.repository }}/main/update.ps1 | iex
+            Wait-App
+          }
