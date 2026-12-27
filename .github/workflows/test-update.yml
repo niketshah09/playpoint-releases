@@ -37,6 +37,16 @@ jobs:
             $before = $now
             Start-Sleep 10
           }
+          Write-Host '== a certain version, once'
+          $all = Invoke-RestMethod 'https://api.github.com/repos/${{ github.repository }}/releases'
+          $older = @($all | Where-Object { $_.prerelease } | Sort-Object { [datetime]$_.published_at } -Descending)[1].tag_name.TrimStart('v')
+          $PlayPointChannel = 'staging'; $PlayPointVersion = $older
+          irm https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/update.ps1 | iex
+          Wait-App
+          $exe = "$env:LOCALAPPDATA\Programs\PlayPoint\PlayPoint.exe"
+          if ((Get-Item $exe).VersionInfo.ProductVersion -notlike "$older*") { throw "Expected $older" }
+          if ($PlayPointVersion) { throw 'The version choice was not forgotten' }
+          $PlayPointChannel = $null
           Write-Host '== the live command must refuse a staging computer'
           $refused = $false
           try { irm https://raw.githubusercontent.com/${{ github.repository }}/main/update.ps1 | iex } catch { $refused = $true; Write-Host "refused: $_" }

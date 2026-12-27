@@ -2,12 +2,15 @@
 #   live:    irm https://raw.githubusercontent.com/niketshah09/playpoint-releases/main/update.ps1 | iex
 #   staging: irm https://raw.githubusercontent.com/niketshah09/playpoint-releases/main/update-staging.ps1 | iex
 # Live versions are normal releases here; staging versions are pre-releases.
+# A certain version: put $PlayPointVersion = '0.1.6'; before the command.
 # Bills, settings and the terminal's registration stay as they are.
 & {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue' # the progress bar makes downloads many times slower
   $repo = 'niketshah09/playpoint-releases'
   $staging = $PlayPointChannel -eq 'staging'
+  $version = $PlayPointVersion
+  Remove-Variable PlayPointVersion -Scope 1 -ErrorAction SilentlyContinue # only for this run
   $stagingHost = 'server-staging-f83d.up.railway.app'
 
   function Get-PlayPoint {
@@ -30,10 +33,10 @@
     }
   }
 
-  Write-Host "Looking for the latest $(if ($staging) { 'staging' } else { 'live' }) version..."
+  Write-Host "Looking for $(if ($version) { $version } else { 'the latest' }) $(if ($staging) { 'staging' } else { 'live' }) version..."
   $all = Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=50" -Headers @{ 'User-Agent' = 'updater' }
-  $release = $all | Where-Object { $_.prerelease -eq $staging -and -not $_.draft } | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1
-  if (-not $release) { throw "No $(if ($staging) { 'staging' } else { 'live' }) version has been published yet. Nothing was changed." }
+  $release = $all | Where-Object { $_.prerelease -eq $staging -and -not $_.draft -and (-not $version -or $_.tag_name -eq "v$version") } | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1
+  if (-not $release) { throw "No $(if ($staging) { 'staging' } else { 'live' }) version $version has been published. Nothing was changed." }
   $asset = $release.assets | Where-Object { $_.name -like 'PlayPoint-Setup-*.exe' } | Select-Object -First 1
   $sums = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
   if (-not $asset -or -not $sums) { throw 'The latest release has no Windows installer.' }
